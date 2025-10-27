@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover"/>
+  <title>FlashGig — Intro → Scope Builder (Fixed)</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    :root{
+      --bg-1:#1a1a3e;
+      --bg-2:#16213e;
+      --glass: rgba(255,255,255,0.12);
+      --border: rgba(255,255,255,0.25);
+      --text-light: #ffffff;
+      --gold-1: #ffd700;
+      --gold-2: #ffed4e;
+      --accent: #ffd700;
+      --muted: rgba(255,255,255,0.65);
+      --error: #ff4d4d;
+      /* --vh set by JS */
+    }
+
+    *{margin:0;padding:0;box-sizing:border-box;}
+    html,body{height:100%;font-family: 'Poppins', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;}
+    body{
+      background: linear-gradient(135deg, white 0%, var(--bg-1) 50%, var(--bg-2) 100%);
+      background-attachment: fixed;
+      position: relative;
+      -webkit-tap-highlight-color: transparent;
+      color: #fff;
+      overflow: hidden;
+    }
+
+    .app-wrapper {
+      width: 100%;
+      height: calc(var(--vh, 1vh) * 200);
+      transition: transform 0.8s cubic-bezier(.2,.9,.2,1);
+      transform: translateY(0);
+      will-change: transform;
+    }
+    .screen { 
+      width:100%; 
+      height: calc(var(--vh, 1vh) * 100); 
+      position:relative;
+    }
+
+    /* Intro screen keeps overflow hidden */
+    .intro-screen {
+      overflow: hidden;
+    }
+
+    /* Scope screen needs to scroll */
+    .scope-screen {
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .particles {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+    .particle {
+      position: absolute;
+      bottom: 0;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: radial-gradient(circle, var(--gold-1), var(--gold-2));
+      box-shadow: 0 0 8px var(--gold-2), 0 0 15px var(--gold-1);
+      opacity: 0;
+      animation: floatUp 7s linear forwards;
+    }
+    @keyframes floatUp {
+      0% { transform: translateY(0) scale(0.6) rotate(0deg); opacity: 0; }
+      10% { opacity: 1; }
+      90% { opacity: 0.9; }
+      100% { transform: translateY(-110vh) scale(1.2) rotate(360deg); opacity: 0; }
+    }
+
+    .storm {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: radial-gradient(circle, var(--gold-1), var(--gold-2));
+      box-shadow: 0 0 10px var(--gold-2), 0 0 20px var(--gold-1);
+      opacity: 1;
+      animation: scatter 2s ease-out forwards;
+      pointer-events: none;
+      transform-origin: center;
+      z-index: 5;
+    }
+    @keyframes scatter {
+      from { transform: translate(0,0) scale(1); opacity: 1; }
+      to { transform: translate(var(--x), var(--y)) scale(0.7); opacity: 0; }
+    }
+
+    .ripple {
+      position: fixed;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,255,180,0.6) 0%, rgba(255,255,180,0.15) 40%, transparent 70%);
+      transform: translate(-50%, -50%) scale(0);
+      animation: rippleExpand 0.55s ease-out forwards;
+      pointer-events: none;
+      z-index: 9999;
+      will-change: transform, opacity;
+    }
+    @keyframes rippleExpand { to { transform: translate(-50%, -50%) scale(6); opacity: 0; } }
+
+    /* Intro chat UI */
+    .intro-screen {
+      display:flex;
+      justify-content:center;
+      align-items:center;
+      position:relative;
+      z-index:2;
+      padding: 6vh 16px;
+      box-sizing:border-box;
+    }
+
+    .chat-bubble{display:flex;flex-direction:column;width:90%;max-width:480px;z-index:3;}
+    .bubble{
+      backdrop-filter: blur(10px);
+      background: var(--glass);
+      border: 1px solid var(--border);
+      color: var(--text-light);
+      padding:12px 16px;
+      border-radius:14px;
+      max-width:80%;
+      box-shadow: 0 4px 20px rgba(255,255,255,0.05);
+      opacity:0;
+      transform:translateY(10px);
+      transition:opacity .5s ease, transform .5s ease;
+      margin-top:1.5vh;
+      user-select: none;
+    }
+    .show{opacity:1;transform:translateY(0);}
+    .left{align-self:flex-start;border-radius:14px 14px 14px 2px;}
+    .right{align-self:flex-end;border-radius:14px 14px 2px 14px;}
+    .gap-large{margin-top:9vh;}
+    .bubble span {
+      background: linear-gradient(135deg, var(--gold-1) 0%, var(--gold-2) 50%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .typing-text::after{content:"|";animation:blink 1s infinite;}
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+    @media (max-width:420px){ .bubble{padding:10px 12px; font-size:0.95rem;} }
+
+    /* Scope builder UI */
+    .scope-screen {
+      box-sizing: border-box;
+      position:relative;
+      z-index:2;
+    }
+
+    .header { 
+      padding: 24px 32px;
+      display: flex; 
+      align-items: center; 
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      background: rgba(26, 26, 62, 0.95);
+      backdrop-filter: blur(10px);
+      z-index: 100;
+      border-bottom: 1px solid rgba(255, 215, 0, 0.2);
+    }
+    .logo { display: flex; align-items: center; gap: 12px; flex: 1; }
+    .wave-emoji { font-size: 32px; display: inline-block; transform-origin: 70% 70%; animation: wave 1.4s ease-in-out infinite; }
+    @keyframes wave { 0%{transform:rotate(0);}20%{transform:rotate(14deg);}40%{transform:rotate(-8deg);}60%{transform:rotate(10deg);}80%{transform:rotate(-4deg);}100%{transform:rotate(0);} }
+    .title { font-weight: 700; font-size: 18px; }
+    .subtitle { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    .emojis { display: flex; gap: 8px; align-items: center; }
+    .emoji { font-size: 24px; }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 40px 32px 180px;
+    }
+    .section { margin-bottom: 48px; }
+    .section-header { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; padding-bottom: 12px; border-bottom: 2px solid rgba(255, 215, 0, 0.3); }
+    .section-number { background: linear-gradient(135deg, var(--accent), #ffed4e); color: #111; width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 20px; flex-shrink: 0; }
+    .section-title { font-size: 24px; font-weight: 700; color: var(--accent); margin: 0; }
+    .questions { display: grid; gap: 24px; }
+    .question-block { display: flex; flex-direction: column; gap: 8px; }
+    .question-label { font-size: 15px; color: #fff; font-weight: 500; line-height: 1.5; }
+    .required { color: var(--accent); margin-left: 4px; }
+    .optional { color: var(--muted); font-size: 13px; font-weight: 400; margin-left: 8px; }
+
+    textarea {
+      background: rgba(22, 33, 62, 0.7);
+      border: 2px solid rgba(255, 255, 255, 0.15);
+      color: #fff;
+      padding: 14px 16px;
+      border-radius: 12px;
+      font-size: 15px;
+      outline: none;
+      min-height: 100px;
+      resize: vertical;
+      width: 100%;
+      font-family: inherit;
+      transition: all 0.2s;
+    }
+    textarea:focus { background: rgba(22, 33, 62, 0.85); border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255, 215, 0, 0.15); }
+    textarea::placeholder { color: rgba(255, 255, 255, 0.35); }
+    .hint { font-size: 13px; color: var(--muted); }
+    .error-msg { color: var(--error); font-size: 13px; display: none; }
+    .sample-chip { display: inline-block; background: rgba(255, 215, 0, 0.15); color: var(--accent); padding: 6px 12px; border-radius: 20px; font-size: 13px; cursor: pointer; border: 1px solid rgba(255, 215, 0, 0.3); transition: all 0.2s; margin-top: 4px; }
+    .sample-chip:hover { background: rgba(255, 215, 0, 0.25); transform: translateY(-1px); }
+    .skip-btn { display: inline-block; background: transparent; color: var(--muted); padding: 6px 12px; border-radius: 20px; font-size: 13px; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.2); transition: all 0.2s; margin-top: 4px; margin-left: 8px; font-weight: 600; }
+    .skip-btn:hover { background: rgba(255, 255, 255, 0.1); color: #fff; border-color: rgba(255, 255, 255, 0.4); }
+
+    .controls-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(26, 26, 62, 0.98);
+      backdrop-filter: blur(10px);
+      padding: 20px 32px;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      border-top: 1px solid rgba(255, 215, 0, 0.2);
+      z-index: 100;
+      box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.3);
+      transition: opacity 0.3s ease, background 0.3s ease;
+    }
+    .controls-bar.typing { opacity: 0.15; background: rgba(26, 26, 62, 0.3); pointer-events: none; }
+    .controls-bar.typing:hover { opacity: 1; background: rgba(26, 26, 62, 0.98); pointer-events: auto; }
+    .progress-wrapper { flex: 1; display:flex; flex-direction:column; gap:8px; }
+    .progress-bar { width:100%; height:10px; background: rgba(255,255,255,0.1); border-radius:999px; overflow:hidden; }
+    .progress-fill { height:100%; background: linear-gradient(90deg, var(--accent), #ffed4e); width:0%; transition: width 0.3s ease; }
+    .clarity-text { font-size: 13px; color: var(--muted); font-weight: 500; }
+    .clarity-value { color: var(--accent); font-weight: 700; font-size: 14px; }
+    .btn { background: linear-gradient(135deg, var(--accent), #ffed4e); color: #111; padding: 14px 32px; border-radius: 10px; font-weight: 700; border: none; cursor: pointer; font-size: 15px; transition: all 0.2s; white-space: nowrap; }
+    .btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 4px 16px rgba(255, 215, 0, 0.5); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .toast { position: fixed; bottom: 120px; left: 50%; transform: translateX(-50%); background: rgba(0, 0, 0, 0.9); color: #fff; padding: 12px 24px; border-radius: 8px; font-size: 14px; opacity: 0; transition: opacity 0.3s; z-index: 1000; pointer-events: none; }
+    .toast.show { opacity: 1; }
+
+    @media (max-width: 768px) {
+      .header { padding: 16px 20px; }
+      .title { font-size: 16px; }
+      .subtitle { font-size: 12px; }
+      .container { padding: 24px 20px 200px; }
+      .section-title { font-size: 20px; }
+      .controls-bar { padding: 16px 20px; flex-direction: column; align-items: stretch; gap: 12px; }
+      .btn { width: 100%; padding: 16px; }
+    }
+    @media (max-width: 480px) {
+      .container { padding-bottom: 220px; }
+      .section-number { width: 40px; height: 40px; font-size: 18px; }
+      .section-title { font-size: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="particles" id="particles"></div>
+
+  <div class="app-wrapper" id="appWrapper">
+    <section class="screen intro-screen" id="introScreen">
+      <div class="chat-bubble" id="chat">
+        <div class="bubble right" id="b1"><span class="typing-text" id="typing1"></span></div>
+        <div class="bubble left gap-large" id="b2"><span class="typing-text" id="typing2"></span></div>
+        <div class="bubble left" id="b3"><span class="typing-text" id="typing3"></span></div>
+        <div class="bubble right gap-large" id="b4"><span class="typing-text" id="typing4"></span></div>
+        <div class="bubble right" id="b5"><span class="typing-text" id="typing5"></span></div>
+      </div>
+    </section>
+
+    <section class="screen scope-screen" id="scopeScreen">
+      <div class="header">
+        <div class="logo">
+          <div class="wave-emoji">👋</div>
+          <div>
+            <div class="title">FlashGig — Scope Builder</div>
+            <div class="subtitle">Convert idea → signable scope in minutes</div>
+          </div>
+        </div>
+        <div class="emojis">
+          <div class="emoji">✨</div>
+          <div class="emoji">⚡</div>
+          <div class="emoji">📝</div>
+        </div>
+      </div>
+
+      <div class="container" id="container"></div>
+
+      <div class="controls-bar">
+        <div class="progress-wrapper">
+          <div class="progress-bar">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+          <div class="clarity-text">Form Completion: <span class="clarity-value" id="clarityVal">0%</span></div>
+        </div>
+        <button class="btn" id="finishBtn" disabled>Finalize & Download PDF</button>
+      </div>
+
+      <div class="toast" id="toast"></div>
+    </section>
+  </div>
+
+  <script>
+    // set --vh to avoid mobile 100vh issues
+    (function setVh() {
+      function updateVh() {
+        document.documentElement.style.setProperty('--vh', (window.innerHeight * 0.01) + 'px');
+      }
+      updateVh();
+      window.addEventListener('resize', updateVh);
+      window.addEventListener('orientationchange', updateVh);
+    })();
+
+    // Intro: typing + particles + ripple + storm
+    const texts = [
+      "Hello!",
+      "Welcome to FlashGig",
+      "Create interactive forms for clients under 5 mins",
+      "I'll work you through it step by step",
+      "Double tap to begin!"
+    ];
+
+    let typingDone = false;
+    function typeText(index = 0){
+      if(index >= texts.length) return;
+      const span = document.getElementById('typing' + (index + 1));
+      const bubble = document.getElementById('b' + (index + 1));
+      bubble.classList.add('show');
+      const text = texts[index];
+      let j = 0;
+      function typeChar(){
+        if(j < text.length){
+          span.innerHTML += text[j++];
+          setTimeout(typeChar, 40);
+        } else {
+          if(index === texts.length - 1){
+            typingDone = true;
+          }
+          setTimeout(()=> typeText(index + 1), 700);
+        }
+      }
+      typeChar();
+    }
+
+    const particleContainer = document.getElementById("particles");
+    let particleInterval;
+    function createParticle(){
+      const particle = document.createElement("div");
+      particle.classList.add("particle");
+      particle.style.left = Math.random() * 100 + "vw";
+      particle.style.animationDuration = (5 + Math.random() * 4) + "s";
+      const size = 2 + Math.random() * 4;
+      particle.style.width = particle.style.height = size + "px";
+      particleContainer.appendChild(particle);
+      setTimeout(() => particle.remove(), 8000);
+    }
+    function startParticles(){
+      if (!particleInterval) particleInterval = setInterval(createParticle, 150);
+    }
+    function stopParticles(){
+      clearInterval(particleInterval);
+      particleInterval = null;
+    }
+    startParticles();
+    typeText();
+
+    const appWrapper = document.getElementById('appWrapper');
+    let lastTap = 0;
+    document.body.addEventListener("click", (e) => {
+      const now = Date.now();
+      createRipple(e.clientX, e.clientY);
+
+      if (!typingDone) {
+        lastTap = now;
+        return;
+      }
+
+      if (now - lastTap < 300) {
+        triggerStorm(e.clientX, e.clientY);
+      }
+      lastTap = now;
+    });
+
+    function createRipple(x, y){
+      const r = document.createElement('div');
+      r.className = 'ripple';
+      r.style.left = x + 'px';
+      r.style.top = y + 'px';
+      document.body.appendChild(r);
+      setTimeout(()=> r.remove(), 650);
+    }
+
+    function triggerStorm(clientX, clientY){
+      stopParticles();
+
+      const rect = particleContainer.getBoundingClientRect();
+      const originX = clientX - rect.left;
+      const originY = clientY - rect.top;
+
+      for (let i = 0; i < 80; i++){
+        const storm = document.createElement("div");
+        storm.classList.add("storm");
+        storm.style.left = originX + "px";
+        storm.style.top = originY + "px";
+        const x = (Math.random() - 0.5) * 500 + "px";
+        const y = (Math.random() - 0.5) * 400 + "px";
+        storm.style.setProperty("--x", x);
+        storm.style.setProperty("--y", y);
+        particleContainer.appendChild(storm);
+        setTimeout(()=> storm.remove(), 2000);
+      }
+
+      setTimeout(()=>{
+        appWrapper.style.transform = "translateY(calc(var(--vh) * -100))";
+        startParticles();
+      }, 2000);
+    }
+
+    // Scope Builder UI + behavior
+    (function () {
+      const STAGES = [
+        { id: 'goals', title: 'Project Goals & Intent', questions: [
+          { text: 'What is the single primary goal of this project? (1–2 short sentences)', required: true, sample: 'Launch landing page to increase signups by 20%' },
+          { text: 'What problem are you solving or what outcome do you expect?', sample: 'Improve user engagement with faster checkout flow' },
+          { text: 'Who is the target audience / end user?', sample: 'Small business owners aged 25-45' },
+          { text: 'What business metric or user behavior defines success?', sample: '10% increase in conversion rate' },
+          { text: 'Are there example projects, links, or references that capture the desired result?', sample: 'See competitor site: example.com' }
+        ]},
+        { id: 'stakeholders', title: 'Stakeholders & Decision-Makers', questions: [
+          { text: 'Who is the primary contact for this project? Name, role, and contact method.', required: true, sample: 'Jane Doe, PM, jane@company.com' },
+          { text: 'Who approves deliverables/signoffs? (List all approvers & escalation path.)', sample: 'CEO John Smith, then Marketing Lead' },
+          { text: 'Are there other stakeholders we must consult? (Marketing, Legal, IT)', sample: 'IT for API access, Legal for compliance' },
+          { text: 'What is the expected response time from approvers for reviews/feedback?', sample: '48 hours' }
+        ]},
+        { id: 'deliverables', title: 'Deliverables (exact items)', questions: [
+          { text: 'List every deliverable by name and a one-line description.', required: true, sample: 'Homepage: Hero banner with CTA' },
+          { text: 'For each deliverable, state required file formats and versions (e.g., Figma + PNG + HTML).', required: true, sample: 'Figma, PNG, HTML' },
+          { text: 'How many variations/versions of each deliverable are required?', sample: '3 variations of hero banner' },
+          { text: 'Are there resolution/aspect ratio or platform-specific requirements?', sample: '1920x1080 for desktop, 1080x1920 for mobile' }
+        ]},
+        { id: 'acceptance', title: 'Acceptance Criteria', questions: [
+          { text: 'For each deliverable, what specific checks will be used to accept it?', required: true, sample: 'Loads <2s on mobile, no JS errors' },
+          { text: 'What level of quality is acceptable (functional checklist or pass/fail tests)?', sample: 'No visual defects, passes QA' },
+          { text: 'Are there measurable KPIs or tests that need to pass before sign-off?', sample: '95% uptime, 90% test coverage' },
+          { text: 'What is the formal sign-off process (typed name, checkbox, timestamp, signature)?', sample: 'Digital signature via email' }
+        ]},
+        { id: 'tech', title: 'Technical & Format Specifications', questions: [
+          { text: 'Required tech stack, platforms, or CMS (if any).', required: true, sample: 'React, WordPress' },
+          { text: 'Browser / device / OS support matrix (desktop, iOS/Android versions).', sample: 'Chrome, Safari, iOS 15+, Android 10+' },
+          { text: 'File naming conventions, folder structure, or asset delivery format.', sample: 'asset_name_v1.ext, /assets folder' },
+          { text: 'External integrations or APIs required (list endpoints, keys, docs).', sample: 'Stripe API, /v1/payments' }
+        ]},
+        { id: 'timeline', title: 'Timeline & Milestones', questions: [
+          { text: 'Project start date and final delivery date.', required: true, sample: 'Start: 2025-11-01, End: 2025-12-01' },
+          { text: 'Key milestones and dates for drafts/reviews (milestone name, deliverable, date).', sample: 'Draft homepage: 2025-11-15' },
+          { text: 'Are dates flexible? If not, what are immovable deadlines?', sample: 'Launch on 2025-12-01 is fixed' },
+          { text: 'Are there dependencies that could delay the timeline (client assets, approvals)?', sample: 'Client must provide logos by 2025-11-05' }
+        ]},
+        { id: 'budget', title: 'Budget, Pricing & Payment Terms', questions: [
+          { text: 'Total budget or pricing model (fixed / hourly / retainer).', required: true, sample: 'Fixed: $5000' },
+          { text: 'Payment schedule (deposit %, milestone payments, final).', sample: '30% deposit, 50% mid, 20% final' },
+          { text: 'Currency, invoicing details, and preferred payment methods.', sample: 'USD, PayPal invoice' },
+          { text: 'Who approves additional budget if scope grows?', sample: 'Project manager' }
+        ]},
+        { id: 'revisions', title: 'Revisions, Change Control & Out-of-Scope', questions: [
+          { text: 'How many revisions are included and what counts as a revision?', required: true, sample: '2 revisions, minor text changes' },
+          { text: 'What is the turnaround expectation for each revision round?', sample: '48 hours' },
+          { text: 'How will out-of-scope requests be estimated/priced?', sample: '$100/hr for additional work' },
+          { text: 'Process for requesting changes after sign-off.', sample: 'Email to PM with scope change form' }
+        ]},
+        { id: 'resources', title: 'Responsibilities & Resources', questions: [
+          { text: 'Which assets will the client provide (logos, copy, photos)? Format & deadline.', required: true, sample: 'Logos in PNG, copy by 2025-11-10' },
+          { text: 'Who will produce content if client cannot (copywriting, photography)?', sample: 'Freelancer, $50/hr' },
+          { text: 'Who manages hosting, domain, third-party licenses?', sample: 'Client provides hosting' },
+          { text: 'Access requirements (admin logins, staging servers, design tools).', sample: 'Figma admin access' }
+        ]},
+        { id: 'communication', title: 'Communication, Feedback & SLAs', questions: [
+          { text: 'Preferred communication channels (email, Slack, Zoom) and working hours.', required: true, sample: 'Slack, 9-5 EST' },
+          { text: 'Expected response times for messages or feedback (SLA).', sample: '24 hours' },
+          { text: 'Frequency and format of progress updates (weekly, sprint demo).', sample: 'Weekly email updates' },
+          { text: 'Meeting cadence and who attends.', sample: 'Biweekly Zoom with PM' }
+        ]},
+        { id: 'risks', title: 'Risks, Dependencies & Constraints', questions: [
+          { text: 'Known risks that could affect delivery (vendor delays, legal review).', required: true, sample: 'Vendor delay on assets' },
+          { text: 'External dependencies and owners (3rd-party vendors, client teams).', sample: 'Client\'s IT team for API keys' },
+          { text: 'Constraints (budget cap, tech limitations, brand rules).', sample: 'Budget capped at $6000' },
+          { text: 'Contingency plan: how will we handle likely failure scenarios?', sample: 'Backup vendor on standby' }
+        ]},
+        { id: 'legal', title: 'Legal, IP, Confidentiality & Terms', questions: [
+          { text: 'Who owns final deliverables and source files after payment? (transfer terms)', required: true, sample: 'Client owns deliverables post-payment' },
+          { text: 'Any NDA or confidentiality requirements? Attach documents if needed.', sample: 'NDA required, attached' },
+          { text: 'Warranty period (bug fixes) and support terms after handoff.', sample: '30-day warranty' },
+          { text: 'Termination terms, refund policy, and dispute resolution.', sample: '30-day notice, pro-rata refund' }
+        ]}
+      ];
+
+      const container = document.getElementById('container');
+      const finishBtn = document.getElementById('finishBtn');
+      const toast = document.getElementById('toast');
+      const progressFill = document.getElementById('progressFill');
+      const clarityVal = document.getElementById('clarityVal');
+      const controlsBar = document.querySelector('.controls-bar');
+
+      let typingTimer;
+
+      document.addEventListener('focusin', (e) => {
+        if (e.target.tagName === 'TEXTAREA') {
+          controlsBar.classList.add('typing');
+        }
+      });
+
+      document.addEventListener('focusout', (e) => {
+        if (e.target.tagName === 'TEXTAREA') {
+          clearTimeout(typingTimer);
+          typingTimer = setTimeout(() => {
+            controlsBar.classList.remove('typing');
+          }, 300);
+        }
+      });
+
+      document.addEventListener('input', (e) => {
+        if (e.target.tagName === 'TEXTAREA') {
+          controlsBar.classList.add('typing');
+          clearTimeout(typingTimer);
+          typingTimer = setTimeout(() => {
+            if (document.activeElement.tagName !== 'TEXTAREA') {
+              controlsBar.classList.remove('typing');
+            }
+          }, 2000);
+        }
+      });
+
+      function buildUI() {
+        STAGES.forEach((stage, idx) => {
+          const section = document.createElement('div');
+          section.className = 'section';
+
+          const header = document.createElement('div');
+          header.className = 'section-header';
+          
+          const num = document.createElement('div');
+          num.className = 'section-number';
+          num.textContent = idx + 1;
+          
+          const title = document.createElement('h2');
+          title.className = 'section-title';
+          title.textContent = stage.title;
+          
+          header.appendChild(num);
+          header.appendChild(title);
+          section.appendChild(header);
+
+          const questions = document.createElement('div');
+          questions.className = 'questions';
+
+          stage.questions.forEach((q, qi) => {
+            const block = document.createElement('div');
+            block.className = 'question-block';
+
+            const label = document.createElement('div');
+            label.className = 'question-label';
+            label.innerHTML = `${qi + 1}. ${q.text}${q.required ? '<span class="required">*</span>' : '<span class="optional">(optional)</span>'}`;
+
+            const textarea = document.createElement('textarea');
+            textarea.id = `${stage.id}_${qi}`;
+            textarea.placeholder = 'Type your answer...';
+            if (q.required) textarea.setAttribute('required', 'true');
+
+            const actionsDiv = document.createElement('div');
+            actionsDiv.style.display = 'flex';
+            actionsDiv.style.gap = '8px';
+            actionsDiv.style.flexWrap = 'wrap';
+
+            if (q.sample) {
+              const chip = document.createElement('div');
+              chip.className = 'sample-chip';
+              chip.textContent = '✨ Apply sample';
+              chip.onclick = () => {
+                textarea.value = q.sample;
+                textarea.dispatchEvent(new Event('input'));
+              };
+              actionsDiv.appendChild(chip);
+            }
+
+            if (!q.required) {
+              const skipBtn = document.createElement('div');
+              skipBtn.className = 'skip-btn';
+              skipBtn.textContent = 'Skip';
+              skipBtn.onclick = () => {
+                const nextTextarea = findNextEmptyTextarea(textarea);
+                if (nextTextarea) {
+                  nextTextarea.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  setTimeout(() => nextTextarea.focus(), 300);
+                }
+              };
+              actionsDiv.appendChild(skipBtn);
+            }
+
+            const error = document.createElement('div');
+            error.className = 'error-msg';
+            error.textContent = 'This field is required.';
+
+            block.appendChild(label);
+            block.appendChild(textarea);
+            if (actionsDiv.children.length > 0) block.appendChild(actionsDiv);
+            if (q.required) block.appendChild(error);
+
+            questions.appendChild(block);
+          });
+
+          section.appendChild(questions);
+          container.appendChild(section);
+        });
+      }
+
+      function findNextEmptyTextarea(current) {
+        const all = Array.from(document.querySelectorAll('textarea'));
+        const currentIdx = all.indexOf(current);
+        for (let i = currentIdx + 1; i < all.length; i++) {
+          if (!all[i].value.trim()) return all[i];
+        }
+        return null;
+      }
+
+      function computeClarity() {
+        const all = document.querySelectorAll('textarea');
+        let filled = 0;
+        all.forEach(t => {
+          if (t.value.trim()) filled++;
+        });
+        const pct = Math.round((filled / all.length) * 100);
+        clarityVal.textContent = pct + '%';
+        progressFill.style.width = pct + '%';
+        
+        finishBtn.disabled = !validateAll();
+      }
+
+      function validateAll() {
+        let valid = true;
+        document.querySelectorAll('textarea[required]').forEach(t => {
+          const block = t.closest('.question-block');
+          const error = block?.querySelector('.error-msg');
+          if (!t.value.trim()) {
+            if (error) error.style.display = 'block';
+            valid = false;
+          } else {
+            if (error) error.style.display = 'none';
+          }
+        });
+        return valid;
+      }
+
+      function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 3000);
+      }
+
+      container.addEventListener('input', (e) => {
+        if (e.target.tagName === 'TEXTAREA') {
+          const block = e.target.closest('.question-block');
+          const error = block?.querySelector('.error-msg');
+          if (error && e.target.value.trim()) {
+            error.style.display = 'none';
+          }
+          computeClarity();
+        }
+      });
+
+      finishBtn.addEventListener('click', () => {
+        if (!validateAll()) {
+          showToast('Please complete all required fields.');
+          const firstEmpty = document.querySelector('textarea[required]:not([value])');
+          if (firstEmpty && !firstEmpty.value.trim()) {
+            firstEmpty.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            setTimeout(() => firstEmpty.focus(), 300);
+          }
+          return;
+        }
+
+        if (window.jspdf && window.jspdf.jsPDF) {
+          const doc = new window.jspdf.jsPDF();
+          doc.setFontSize(16);
+          doc.text('FlashGig Scope Document', 10, 15);
+          doc.setFontSize(10);
+          let y = 25;
+
+          STAGES.forEach(stage => {
+            doc.setFontSize(12);
+            doc.setFont(undefined, 'bold');
+            doc.text(stage.title, 10, y);
+            y += 7;
+            doc.setFont(undefined, 'normal');
+            doc.setFontSize(10);
+
+            stage.questions.forEach((q, qi) => {
+              const answer = document.getElementById(`${stage.id}_${qi}`)?.value || 'Not answered';
+              const text = `${qi + 1}. ${q.text}\n${answer}`;
+              const lines = doc.splitTextToSize(text, 180);
+              
+              if (y + lines.length * 5 > 280) {
+                doc.addPage();
+                y = 15;
+              }
+              
+              doc.text(lines, 12, y);
+              y += lines.length * 5 + 3;
+            });
+            
+            y += 5;
+          });
+
+          doc.save('flashgig-scope.pdf');
+          showToast('PDF downloaded! Form has been cleared.');
+          
+          setTimeout(() => {
+            document.querySelectorAll('textarea').forEach(t => t.value = '');
+            computeClarity();
+          }, 500);
+        } else {
+          showToast('PDF generation library not available.');
+        }
+      });
+
+      buildUI();
+      computeClarity();
+    })();
+  </script>
+</body>
+</html>
